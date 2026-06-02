@@ -1,0 +1,172 @@
+services:
+  postgres-auth:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: auth_pass
+      POSTGRES_DB: auth_db
+    volumes:
+      - postgres_auth_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth -d auth_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  postgres-parking:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: parking
+      POSTGRES_PASSWORD: parking_pass
+      POSTGRES_DB: parking_db
+    volumes:
+      - postgres_parking_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parking -d parking_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  postgres-vehicle:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: vehicle
+      POSTGRES_PASSWORD: vehicle_pass
+      POSTGRES_DB: vehicle_db
+    volumes:
+      - postgres_vehicle_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vehicle -d vehicle_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_running"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: backend/auth-service/Dockerfile
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgresql://auth:auth_pass@postgres-auth:5432/auth_db
+      JWT_ACCESS_SECRET: xwz-access-secret-key-2024
+      JWT_REFRESH_SECRET: xwz-refresh-secret-key-2024
+      JWT_ACCESS_EXPIRY: 15m
+      JWT_REFRESH_EXPIRY: 7d
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      CORS_ORIGIN: http://localhost
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  parking-service:
+    build:
+      context: .
+      dockerfile: backend/parking-service/Dockerfile
+    environment:
+      PORT: 3002
+      DATABASE_URL: postgresql://parking:parking_pass@postgres-parking:5432/parking_db
+      JWT_ACCESS_SECRET: xwz-access-secret-key-2024
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      INTERNAL_SERVICE_KEY: xwz-internal-key
+      CORS_ORIGIN: http://localhost
+    depends_on:
+      postgres-parking:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  vehicle-service:
+    build:
+      context: .
+      dockerfile: backend/vehicle-service/Dockerfile
+    environment:
+      PORT: 3003
+      DATABASE_URL: postgresql://vehicle:vehicle_pass@postgres-vehicle:5432/vehicle_db
+      JWT_ACCESS_SECRET: xwz-access-secret-key-2024
+      PARKING_SERVICE_URL: http://parking-service:3002
+      INTERNAL_SERVICE_KEY: xwz-internal-key
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      CORS_ORIGIN: http://localhost
+    depends_on:
+      postgres-vehicle:
+        condition: service_healthy
+      parking-service:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+
+  report-service:
+    build:
+      context: .
+      dockerfile: backend/report-service/Dockerfile
+    environment:
+      PORT: 3004
+      JWT_ACCESS_SECRET: xwz-access-secret-key-2024
+      INTERNAL_SERVICE_KEY: xwz-internal-key
+      REDIS_URL: redis://redis:6379
+      VEHICLE_SERVICE_URL: http://vehicle-service:3003
+      PARKING_SERVICE_URL: http://parking-service:3002
+      CORS_ORIGIN: http://localhost
+    depends_on:
+      redis:
+        condition: service_healthy
+      vehicle-service:
+        condition: service_started
+      parking-service:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost/api
+    depends_on:
+      - auth-service
+      - parking-service
+      - vehicle-service
+      - report-service
+
+  gateway:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - auth-service
+      - parking-service
+      - vehicle-service
+      - report-service
+      - frontend
+
+volumes:
+  postgres_auth_data:
+  postgres_parking_data:
+  postgres_vehicle_data:

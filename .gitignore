@@ -1,0 +1,7 @@
+scripts/bin/
+node_modules/
+dist/
+logs/
+.env
+.next/
+*.log

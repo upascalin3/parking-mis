@@ -1,0 +1,25 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PARKING_ATTENDANT
+}
+
+model User {
+  id        String   @id @default(uuid())
+  firstName String   @map("first_name") @db.VarChar(100)
+  lastName  String   @map("last_name") @db.VarChar(100)
+  email     String   @unique @db.VarChar(255)
+  password  String   @db.VarChar(255)
+  role      Role     @default(PARKING_ATTENDANT)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("users")
+}

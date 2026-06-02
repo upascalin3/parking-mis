@@ -1,0 +1,55 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EntryStatus {
+  PARKED
+  EXITED
+}
+
+model CarEntry {
+  id            String      @id @default(uuid())
+  plateNumber   String      @map("plate_number") @db.VarChar(20)
+  parkingCode   String      @map("parking_code") @db.VarChar(20)
+  entryDatetime DateTime    @map("entry_datetime")
+  exitDatetime  DateTime?   @map("exit_datetime")
+  chargedAmount Decimal     @default(0) @map("charged_amount") @db.Decimal(10, 2)
+  status        EntryStatus @default(PARKED)
+  ticket        Ticket?
+  bill          Bill?
+
+  @@map("car_entries")
+}
+
+model Ticket {
+  id           String   @id @default(uuid())
+  ticketNumber String   @unique @map("ticket_number") @db.VarChar(50)
+  carEntryId   String   @unique @map("car_entry_id")
+  generatedAt  DateTime @default(now()) @map("generated_at")
+  carEntry     CarEntry @relation(fields: [carEntryId], references: [id])
+
+  @@map("tickets")
+}
+
+model Bill {
+  id           String   @id @default(uuid())
+  billNumber   String   @unique @map("bill_number") @db.VarChar(50)
+  carEntryId   String   @unique @map("car_entry_id")
+  plateNumber  String   @map("plate_number") @db.VarChar(20)
+  parkingCode  String   @map("parking_code") @db.VarChar(20)
+  ticketNumber String?  @map("ticket_number") @db.VarChar(50)
+  entryTime    DateTime @map("entry_time")
+  exitTime     DateTime @map("exit_time")
+  hoursParked  Int      @map("hours_parked")
+  feePerHour   Decimal  @map("fee_per_hour") @db.Decimal(10, 2)
+  totalAmount  Decimal  @map("total_amount") @db.Decimal(10, 2)
+  generatedAt  DateTime @default(now()) @map("generated_at")
+  carEntry     CarEntry @relation(fields: [carEntryId], references: [id])
+
+  @@map("bills")
+}

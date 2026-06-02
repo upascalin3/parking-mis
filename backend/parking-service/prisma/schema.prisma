@@ -1,0 +1,21 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Parking {
+  id              String   @id @default(uuid())
+  code            String   @unique @db.VarChar(20)
+  parkingName     String   @map("parking_name") @db.VarChar(150)
+  totalSpaces     Int      @map("total_spaces")
+  availableSpaces Int      @map("available_spaces")
+  location        String   @db.VarChar(255)
+  feePerHour      Decimal  @map("fee_per_hour") @db.Decimal(10, 2)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@map("parkings")
+}

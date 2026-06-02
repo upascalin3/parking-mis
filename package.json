@@ -1,0 +1,17 @@
+{
+  "name": "parking-system",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "install:all": "npm install --prefix shared && npm install --prefix backend/auth-service && npm install --prefix backend/parking-service && npm install --prefix backend/vehicle-service && npm install --prefix backend/report-service && npm install --prefix frontend",
+    "build:shared": "npm run build --prefix shared",
+    "dev:auth": "npm run dev --prefix backend/auth-service",
+    "dev:parking": "npm run dev --prefix backend/parking-service",
+    "dev:vehicle": "npm run dev --prefix backend/vehicle-service",
+    "dev:report": "npm run dev --prefix backend/report-service",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "docker:up": "bash scripts/run-docker.sh",
+    "docker:down": "bash scripts/stop-docker.sh",
+    "dev": "bash scripts/run-dev.sh"
+  }
+}
